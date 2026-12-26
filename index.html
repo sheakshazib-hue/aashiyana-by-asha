@@ -221,7 +221,7 @@ footer .fb-name{font-family:'Playfair Display',serif;color:#fff;font-size:20px}
 
 <section id="buy"><div class="wrap">
 <h2>ওয়েবসাইট থেকে অর্ডার করুন</h2><div class="rule"></div>
-<p class="sub">পছন্দের প্রোডাক্ট কার্টে যোগ করুন অথবা "এখনই কিনুন" চাপুন। নিচের ফরম পূরণ করলে অর্ডার সরাসরি আমাদের WhatsApp-এ পৌঁছে যাবে। ডেলিভারি চার্জসহ মোট টাকা আমরা নিশ্চিত করে জানাবো।</p>
+<p class="sub">পছন্দের প্রোডাক্ট কার্টে যোগ করুন অথবা "এখনই কিনুন" চাপুন। নিচের ফরম পূরণ করলে অর্ডার ওয়েবসাইটেই সম্পন্ন হবে, নিশ্চিত হলে WhatsApp-এ বার্তা পাবেন। ডেলিভারি চার্জসহ মোট টাকা আমরা নিশ্চিত করে জানাবো।</p>
 <div class="order-form">
 <div id="cartSummary"></div>
 <label>আপনার নাম *</label><input id="oName" placeholder="পুরো নাম লিখুন">
@@ -229,7 +229,7 @@ footer .fb-name{font-family:'Playfair Display',serif;color:#fff;font-size:20px}
 <label>পুরো ঠিকানা *</label><textarea id="oAddress" rows="3" placeholder="বাসা/হোল্ডিং, রোড, এলাকা, থানা, জেলা"></textarea>
 <label>পেমেন্ট</label><select id="oPay"><option>ক্যাশ অন ডেলিভারি (পণ্য হাতে পেয়ে টাকা)</option><option>বিকাশ</option><option>নগদ</option></select>
 <label>নোট (যদি থাকে)</label><input id="oNote" placeholder="রঙ/সাইজ বা অন্য কিছু">
-<button class="btn" onclick="submitOrder()">✅ অর্ডার নিশ্চিত করুন (WhatsApp)</button>
+<button class="btn" id="orderBtn" onclick="submitOrder()">✅ অর্ডার নিশ্চিত করুন</button><div id="orderResult"></div>
 </div></div></section>
 <section id="faq" class="faq"><div class="wrap">
 <h2>সাধারণ জিজ্ঞাসা</h2><div class="rule"></div>
@@ -284,12 +284,19 @@ document.getElementById('cartItems').innerHTML=h;
 document.getElementById('cartSummary').innerHTML=cart.length?h+`<div class="total-line"><span>সর্বমোট (ডেলিভারি ছাড়া)</span><span>৳${bn(tot.toLocaleString('en-IN'))}</span></div>`:'<p style="color:#666">কার্টে এখনো কিছু নেই — প্রোডাক্ট থেকে "কার্টে যোগ করুন" বা "এখনই কিনুন" চাপুন।</p>';}
 function openCart(){document.getElementById('cartDrawer').classList.add('open')}
 function closeCart(){document.getElementById('cartDrawer').classList.remove('open')}
-function submitOrder(){let n=document.getElementById('oName').value.trim(),m=document.getElementById('oMobile').value.trim(),a=document.getElementById('oAddress').value.trim();
+async function submitOrder(){let n=document.getElementById('oName').value.trim(),m=document.getElementById('oMobile').value.trim(),a=document.getElementById('oAddress').value.trim();
 if(!cart.length){alert('আগে কার্টে প্রোডাক্ট যোগ করুন');return}
 if(!n||!m||!a){alert('নাম, মোবাইল নম্বর আর ঠিকানা দিন');return}
 let tot=cart.reduce((s,x)=>s+x.price*x.qty,0);
-let msg='আসসালামু আলাইকুম আপু, ওয়েবসাইট থেকে অর্ডার করতে চাই।\n\n'+cart.map(x=>`• ${x.name} — ৳${x.price} × ${x.qty} = ৳${x.price*x.qty}`).join('\n')+`\nমোট (ডেলিভারি ছাড়া): ৳${tot}\n\nনাম: ${n}\nমোবাইল: ${m}\nঠিকানা: ${a}\nপেমেন্ট: ${document.getElementById('oPay').value}`+(document.getElementById('oNote').value.trim()?`\nনোট: ${document.getElementById('oNote').value.trim()}`:'');
-window.open('https://wa.me/8801576535687?text='+encodeURIComponent(msg),'_blank');}
+let oid='AA'+Date.now().toString().slice(-8);
+let order={orderId:oid,items:cart,total:tot,name:n,mobile:m,address:a,payment:document.getElementById('oPay').value,note:document.getElementById('oNote').value.trim(),status:'new',createdAt:new Date().toISOString()};
+let btn=document.getElementById('orderBtn');btn.disabled=true;btn.textContent='অর্ডার পাঠানো হচ্ছে...';
+try{await fetch('https://firestore.googleapis.com/v1/projects/alamin-store-2/databases/(default)/documents/aashiyanaOrders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{orderId:{stringValue:oid},data:{stringValue:JSON.stringify(order)},createdAt:{timestampValue:order.createdAt}}})})}catch(e){}
+try{await fetch('https://formsubmit.co/ajax/aashiyanabyasha@gmail.com',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({_subject:'New Order '+oid+' - Aashiyana by Asha',order:JSON.stringify(order,null,2)})})}catch(e){}
+let msg='আসসালামু আলাইকুম আপু, ওয়েবসাইট থেকে অর্ডার করেছি। অর্ডার নম্বর: '+oid+'\n'+cart.map(x=>`• ${x.name} — ৳${x.price} × ${x.qty}`).join('\n')+`\nমোট (ডেলিভারি ছাড়া): ৳${tot}\nনাম: ${n}\nমোবাইল: ${m}\nঠিকানা: ${a}`;
+document.getElementById('orderResult').innerHTML=`<div style="background:#e9f9ee;border:2px solid #25a244;border-radius:16px;padding:20px;margin-top:18px;text-align:center"><div style="font-size:44px">✅</div><h3 style="color:#157347">অর্ডার সফল হয়েছে!</h3><p>আপনার অর্ডার নম্বর: <b>${oid}</b><br>মোট (ডেলিভারি ছাড়া): <b>৳${bn(tot)}</b><br>আমরা কল/WhatsApp-এ নিশ্চিত করে ডেলিভারি চার্জ জানাবো ইনশাআল্লাহ।</p><a class="btn" target="_blank" href="https://wa.me/8801576535687?text=${encodeURIComponent(msg)}">💬 WhatsApp-এ অর্ডারটি পাঠান</a></div>`;
+cart=[];saveCart();btn.disabled=false;btn.textContent='✅ অর্ডার নিশ্চিত করুন';
+document.getElementById('orderResult').scrollIntoView({behavior:'smooth'});}
 renderCart();
 </script>
 </body>
