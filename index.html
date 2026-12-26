@@ -147,7 +147,7 @@ footer .fb-name{font-family:'Playfair Display',serif;color:#fff;font-size:20px}
 <h2>প্রোডাক্ট দেখুন</h2><div class="rule"></div>
 <p class="sub">ছবি আর দামসহ সব প্রোডাক্ট এখানেই পাবেন। পছন্দ হলে কার্টে যোগ করুন অথবা এখনই কিনুন।</p>
 
-<div class="products" id="productGrid"><p style="grid-column:1/-1;text-align:center;color:#777;padding:30px">প্রোডাক্ট লোড হচ্ছে...</p>
+<div id="catTabs" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:18px"></div><div class="products" id="productGrid"><p style="grid-column:1/-1;text-align:center;color:#777;padding:30px">প্রোডাক্ট লোড হচ্ছে...</p>
 
 
 
@@ -298,10 +298,13 @@ import {getAuth,GoogleAuthProvider,signInWithCredential,onAuthStateChanged,signO
 import {getFirestore,collection,getDocs,addDoc,deleteDoc,doc,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const cfg={"apiKey": "AIzaSyAz9r3GUJVC68fFhDnbwsKn9tVRtEYLS34", "appId": "1:616389041593:web:fe58e302cdcf79dc4eea68", "authDomain": "alamin-store-2.firebaseapp.com", "messagingSenderId": "616389041593", "projectId": "alamin-store-2", "storageBucket": "alamin-store-2.firebasestorage.app"};
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
-let products=[];
+let products=[],curCat='সব';
+window.setCat=function(c){curCat=c;loadProducts()};
+function renderCats(){let cats=['সব','থ্রিপিস','শাড়ি','হোম ডেকোর','কসমেটিকস'];document.getElementById('catTabs').innerHTML=cats.map(c=>`<button onclick="setCat('${c}')" style="padding:9px 18px;border-radius:999px;border:1.5px solid var(--maroon);cursor:pointer;font-family:inherit;font-weight:700;${c===curCat?'background:var(--maroon);color:#fff':'background:#fff;color:var(--maroon)'}">${c}</button>`).join('')}
 window.loadProducts=async function(){try{let snap=await getDocs(collection(db,'aashiyanaProducts'));products=snap.docs.map(d=>({id:d.id,...d.data()}));}catch(e){products=[]}
 let g=document.getElementById('productGrid');
-g.innerHTML=products.length?products.map(p=>`<article class="product"><div class="pimg"><img src="${p.image||''}" alt="${p.name}">${p.stock?'':'<span class="badge-out">স্টক আউট</span>'}</div><div class="pbody"><h3>${p.name}</h3><details style="margin:4px 0"><summary style="cursor:pointer;color:var(--maroon);font-weight:700">বিস্তারিত দেখুন ▾</summary><p class="pdesc">${p.desc||''}</p></details><p class="pprice">৳${bn(p.price)}${p.weight?` <small>• ${p.weight}</small>`:``}</p><p class="pstock">${p.stock?'স্টকে আছে':'স্টক আউট'}</p><div class="buy-row"><button class="btn-add" ${p.stock?'':'disabled'} onclick="addToCart('${p.name.replace(/'/g,"")}',${p.price})">কার্টে যোগ করুন</button><button class="btn-buy" ${p.stock?'':'disabled'} onclick="buyNow('${p.name.replace(/'/g,"")}',${p.price})">এখনই কিনুন</button></div></div></article>`).join(''):'<p style="grid-column:1/-1;text-align:center;color:#777;padding:30px">শীঘ্রই নতুন কালেকশন আসছে ইনশাআল্লাহ 🌸</p>';
+renderCats();let shown=curCat==='সব'?products:products.filter(p=>p.cat===curCat);
+g.innerHTML=shown.length?shown.map(p=>`<article class="product"><div class="pimg"><img src="${p.image||''}" alt="${p.name}">${p.stock?'':'<span class="badge-out">স্টক আউট</span>'}</div><div class="pbody"><h3>${p.name}</h3><details style="margin:4px 0"><summary style="cursor:pointer;color:var(--maroon);font-weight:700">বিস্তারিত দেখুন ▾</summary><p class="pdesc">${p.desc||''}</p></details><p class="pprice">৳${bn(p.price)}${p.weight?` <small>• ${p.weight}</small>`:``}</p><p class="pstock">${p.stock?'স্টকে আছে':'স্টক আউট'}</p><div class="buy-row"><button class="btn-add" ${p.stock?'':'disabled'} onclick="addToCart('${p.name.replace(/'/g,"")}',${p.price})">কার্টে যোগ করুন</button><button class="btn-buy" ${p.stock?'':'disabled'} onclick="buyNow('${p.name.replace(/'/g,"")}',${p.price})">এখনই কিনুন</button></div></div></article>`).join(''):'<p style="grid-column:1/-1;text-align:center;color:#777;padding:30px">এই ক্যাটাগরিতে এখনো প্রোডাক্ট নেই, শীঘ্রই আসছে ইনশাআল্লাহ 🌸</p>';
 renderAdminList();}
 function renderAdminList(){let el=document.getElementById('adminList');if(!el)return;el.innerHTML=products.length?products.map(p=>`<div class="ci"><div><b>${p.name}</b><br>৳${bn(p.price)} • ${p.stock?'স্টকে আছে':'স্টক আউট'}</div><div><button onclick="toggleStock('${p.id}',${!p.stock})">${p.stock?'স্টক আউট করুন':'স্টকে আনুন'}</button> <button onclick="delProduct('${p.id}')">মুছুন</button></div></div>`).join(''):'কোনো প্রোডাক্ট নেই।';}
 window.toggleStock=async(id,v)=>{await updateDoc(doc(db,'aashiyanaProducts',id),{stock:v});loadProducts()};
